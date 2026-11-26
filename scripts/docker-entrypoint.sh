@@ -7,6 +7,18 @@ else
   FILE_OWNER="www-data:www-data"
 fi
 
+# php-fpm runs as www-data. Config files are owned by LOCAL_UID so the host can
+# edit them. Without this remap, www-data (uid 33) cannot rewrite meta.php:
+# the API client file is saved, then the request dies and the one-time secret
+# is never returned.
+if [[ "$(id -u)" -eq 0 && -n "${LOCAL_UID:-}" && -n "${LOCAL_GID:-}" ]]; then
+  if [[ "$(id -u www-data)" != "${LOCAL_UID}" || "$(id -g www-data)" != "${LOCAL_GID}" ]]; then
+    groupmod -o -g "${LOCAL_GID}" www-data
+    usermod -o -u "${LOCAL_UID}" -g "${LOCAL_GID}" www-data
+    echo "www-data remapped to ${LOCAL_UID}:${LOCAL_GID}"
+  fi
+fi
+
 maybe_chown() { [[ "$(id -u)" -eq 0 ]] && chown "$@"; }
 
 if [[ -n "${PHP_MEMORY_LIMIT:-}" ]]; then
