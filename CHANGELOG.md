@@ -120,6 +120,11 @@ All notable changes to dbAPI are documented here. Version numbers follow [Semant
 - API clients exchange a public token and a hashed secret for the same access JWT as user login. No refresh token. Requires dbAuth.
 
 
+## [1.7.1] - 2026-12-10
+
+- Use MariaDB max_statement_time for query timeouts; remove debug ACL/get_records logging.
+
+
 ## [Unreleased]
 
 
