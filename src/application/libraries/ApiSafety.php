@@ -131,15 +131,40 @@ class ApiSafety
         }
 
         $driver = strtolower((string) ($connection['dbdriver'] ?? $db->dbdriver ?? ''));
+        if (strpos($driver, 'mysql') === false && strpos($driver, 'mysqli') === false) {
+            return;
+        }
+
+        // MariaDB: max_statement_time (seconds). MySQL 5.7+: max_execution_time (ms).
+        // CI logs failed SETs when db_debug is on, so flip it off while probing.
+        $prevDebug = property_exists($db, 'db_debug') ? $db->db_debug : false;
+        $db->db_debug = false;
         try {
-            if (strpos($driver, 'mysql') !== false || strpos($driver, 'mysqli') !== false) {
-                $db->query('SET SESSION max_execution_time = ' . ($seconds * 1000));
+            $version = method_exists($db, 'version') ? (string) $db->version() : '';
+            $isMaria = stripos($version, 'mariadb') !== false;
+            if ($isMaria) {
+                $ok = $db->query('SET SESSION max_statement_time = ' . (int) $seconds);
+            } else {
+                $ok = $db->query('SET SESSION max_execution_time = ' . ($seconds * 1000));
+                if ($ok === false) {
+                    $ok = $db->query('SET SESSION max_statement_time = ' . (int) $seconds);
+                }
+            }
+            if ($ok === false && class_exists(RequestContext::class, false)) {
+                RequestContext::log('debug', 'Could not set DB query timeout', [
+                    'driver' => $driver,
+                    'version' => $version,
+                ]);
             }
         } catch (\Throwable $e) {
-            RequestContext::log('debug', 'Could not set DB query timeout', [
-                'driver' => $driver,
-                'error' => $e->getMessage(),
-            ]);
+            if (class_exists(RequestContext::class, false)) {
+                RequestContext::log('debug', 'Could not set DB query timeout', [
+                    'driver' => $driver,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        } finally {
+            $db->db_debug = $prevDebug;
         }
     }
 }

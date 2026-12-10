@@ -17,7 +17,6 @@ trait DbapiReadTrait
         // init DB connection & load config
         $this->_init($configName);
         // parse input paramas into request
-        error_log("get_records: $resourceName afterCreate: $afterCreate\n");
         try {
             if(is_null($request))
                 $request = $this->get_dbapi_request($resourceName);
@@ -111,7 +110,6 @@ trait DbapiReadTrait
                 $this->out_xls($resourceName, $recId ?? '', $request, $xlsRecords, $xlsTotal, $this->input->get("filename"));
                 break;
             case "json":
-                error_log("get_records asdasd: $resourceName afterCreate: $afterCreate\n");
                 $this->out_jsonapi($result,$afterCreate ? 201 : 200);
         }
         return null;

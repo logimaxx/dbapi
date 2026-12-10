@@ -35,4 +35,56 @@ class TestApiSafety extends TestCase
         $this->expectException(\dbAPI\API\Exception::class);
         ApiSafety::assertBulkInsertCount(4);
     }
+
+    public function testApplyQueryTimeoutUsesMariaDbVariable(): void
+    {
+        $db = new class {
+            public string $dbdriver = 'mysqli';
+            public bool $db_debug = true;
+            /** @var list<string> */
+            public array $queries = [];
+
+            public function version(): string
+            {
+                return '10.11.6-MariaDB';
+            }
+
+            public function query(string $sql)
+            {
+                $this->queries[] = $sql;
+                return true;
+            }
+        };
+
+        ApiSafety::applyQueryTimeout($db, ['dbdriver' => 'mysqli', 'query_timeout_seconds' => 60]);
+
+        $this->assertSame(['SET SESSION max_statement_time = 60'], $db->queries);
+        $this->assertTrue($db->db_debug);
+    }
+
+    public function testApplyQueryTimeoutUsesMysqlVariable(): void
+    {
+        $db = new class {
+            public string $dbdriver = 'mysqli';
+            public bool $db_debug = true;
+            /** @var list<string> */
+            public array $queries = [];
+
+            public function version(): string
+            {
+                return '8.0.36';
+            }
+
+            public function query(string $sql)
+            {
+                $this->queries[] = $sql;
+                return true;
+            }
+        };
+
+        ApiSafety::applyQueryTimeout($db, ['dbdriver' => 'mysqli', 'query_timeout_seconds' => 60]);
+
+        $this->assertSame(['SET SESSION max_execution_time = 60000'], $db->queries);
+        $this->assertTrue($db->db_debug);
+    }
 }
