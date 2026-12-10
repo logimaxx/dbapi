@@ -45,21 +45,30 @@ jobs:
             type=semver,pattern={{major}}
             type=raw,value=latest
 
+      # provenance/sbom attestations make the tag an OCI index; Trivy then
+      # re-fetches layer blobs and can hit GHCR BLOB_UNKNOWN right after push.
       - name: Build and push
+        id: push
         uses: docker/build-push-action@v7
         with:
           context: .
           push: true
+          provenance: false
+          sbom: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Pull image for scan
+        run: docker pull "${{ env.REGISTRY }}/${{ steps.image.outputs.name }}@${{ steps.push.outputs.digest }}"
+
       - name: Scan container image
         uses: aquasecurity/trivy-action@v0.36.0
         continue-on-error: true
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ steps.image.outputs.name }}:${{ steps.meta.outputs.version }}
+          image-ref: ${{ env.REGISTRY }}/${{ steps.image.outputs.name }}@${{ steps.push.outputs.digest }}
+          version: v0.77.0
           format: sarif
           output: trivy-results.sarif
           severity: CRITICAL,HIGH
